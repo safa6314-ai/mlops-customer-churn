@@ -19,6 +19,7 @@ FILES = [
     "main.py",
     "model_pipeline.py",
     "pipeline_prefect.py",
+    "app.py",
 ]
 
 
@@ -146,6 +147,26 @@ def evaluate_model():
     return accuracy
 
 
+@task(name="run-fastapi")
+def run_fastapi():
+    print("Lancement de l'API : http://127.0.0.1:8000/docs (Ctrl+C = stop)")
+
+    subprocess.run(  # nosec B603
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--host",
+            "0.0.0.0",  # nosec B104
+            "--port",
+            "8000",
+        ],
+        cwd=BASE_DIR,
+        check=True,
+    )
+
+
 @flow(name="code")
 def code_flow():
     install_dependencies()
@@ -167,6 +188,11 @@ def evaluate_flow():
     evaluate_model()
 
 
+@flow(name="api")
+def api_flow():
+    run_fastapi()
+
+
 @flow(name="all")
 def all_flow():
     code_flow()
@@ -181,7 +207,7 @@ if __name__ == "__main__":
 
     parser.add_argument(
         "--flow",
-        choices=["all", "train", "evaluate", "code"],
+        choices=["all", "train", "evaluate", "code", "api"],
         default="all",
     )
 
@@ -195,3 +221,5 @@ if __name__ == "__main__":
         evaluate_flow()
     elif args.flow == "code":
         code_flow()
+    elif args.flow == "api":
+        api_flow()
